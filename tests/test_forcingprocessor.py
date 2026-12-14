@@ -458,3 +458,24 @@ def test_vpu_metadata_output(download_weight_file, clean_forcings_metadata_dirs)
     assert 0 <= vpu_row["precip_nonzero_fraction"] <= 1
     os.remove(netcdf_file)
     
+
+
+def test_s3_metadata_keys(download_weight_file, clean_forcings_metadata_dirs):
+    # S3 client is mocked; records the keys that would be written.
+    generate_nwmfiles(nwmurl_conf)
+    conf["storage"]["output_path"] = "s3://test-bucket/prefix"
+    conf["run"]["collect_stats"] = True
+    try:
+        with patch("forcingprocessor.processor.boto3.client") as client, patch(
+            "forcingprocessor.processor.boto3.session.Session"
+        ):
+            prep_ngen_data(conf)
+        s3 = client.return_value
+        keys = [c.kwargs["Key"] for c in s3.put_object.call_args_list]
+        keys += [c.args[2] for c in s3.upload_file.call_args_list]
+    finally:
+        conf["storage"]["output_path"] = str(data_dir)
+        conf["run"]["collect_stats"] = False
+    assert "prefix/metadata/forcings_metadata/metadata.csv" in keys
+    assert "prefix/metadata/forcings_metadata/metadata_by_vpu.csv" in keys
+    assert not [k for k in keys if "//" in k]
