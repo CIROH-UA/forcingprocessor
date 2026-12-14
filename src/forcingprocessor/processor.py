@@ -1045,6 +1045,8 @@ def prep_ngen_data(conf):
     global output_path, output_file_type
     output_path = conf["storage"].get("output_path", "")
     output_file_type = conf["storage"].get("output_file_type", "csv")
+    # Weights table is only written to metadata when requested.
+    write_weights = conf["storage"].get("write_weights", False)
 
     global ii_verbose, nprocs
     ii_verbose = conf["run"].get("verbose", False)
@@ -1207,7 +1209,7 @@ def prep_ngen_data(conf):
             json.dump(conf, f, indent=4)
         cp_cmd = f"cp {nwm_file} {metaf_path}"
         os.system(cp_cmd)
-        if data_source == "forcings":
+        if data_source == "forcings" and write_weights:
             weights_df.to_parquet(os.path.join(metaf_path, "weights.parquet"))
 
     elif storage_type == "s3":
@@ -1221,7 +1223,7 @@ def prep_ngen_data(conf):
         s3 = boto3.client("s3")
         s3.put_object(Body=json.dumps(conf, indent=4), Bucket=bucket, Key=conf_path)
         s3.upload_file(nwm_file, bucket, filenamelist_path)
-        if data_source == "forcings":
+        if data_source == "forcings" and write_weights:
             buf = BytesIO()
             filename = metaf_path + f"/weights.parquet"
             weights_df.to_parquet(buf, index=False)
