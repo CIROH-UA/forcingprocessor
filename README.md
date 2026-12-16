@@ -97,6 +97,7 @@ where the list of `nwm-id`s are the NHD reaches associated with that NextGen hyd
 | storage_type      | Type of storage (local or s3 URI)     | :white_check_mark: |
 | output_path       | Path to write data to. Accepts local path or s3 URI | :white_check_mark: |
 | output_file_type  | List of output file types, e.g. ["tar","parquet","csv","netcdf"]  | :white_check_mark: |
+| write_weights     | Write the weights table to `metadata/forcings_metadata/weights.parquet`. Default `false` |  |
 
 ### 3. Run
 | Field             | Description                    | Required |

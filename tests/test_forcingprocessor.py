@@ -460,6 +460,26 @@ def test_vpu_metadata_output(download_weight_file, clean_forcings_metadata_dirs)
     
 
 
+@pytest.mark.parametrize("write_weights", [None, True])
+def test_s3_weights_upload(download_weight_file, clean_forcings_metadata_dirs, write_weights):
+    # S3 client is mocked; weights.parquet is written only when requested.
+    generate_nwmfiles(nwmurl_conf)
+    conf["storage"]["output_path"] = "s3://test-bucket/prefix"
+    if write_weights is not None:
+        conf["storage"]["write_weights"] = write_weights
+    try:
+        with patch("forcingprocessor.processor.boto3.client") as client, patch(
+            "forcingprocessor.processor.boto3.session.Session"
+        ):
+            prep_ngen_data(conf)
+        keys = [c.kwargs["Key"] for c in client.return_value.put_object.call_args_list]
+    finally:
+        conf["storage"]["output_path"] = str(data_dir)
+        conf["storage"].pop("write_weights", None)
+    weights_key = "prefix/metadata/forcings_metadata/weights.parquet"
+    assert (weights_key in keys) == bool(write_weights)
+
+
 def test_s3_metadata_keys(download_weight_file, clean_forcings_metadata_dirs):
     # S3 client is mocked; records the keys that would be written.
     generate_nwmfiles(nwmurl_conf)
