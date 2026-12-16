@@ -1590,7 +1590,7 @@ def prep_ngen_data(conf):
         local_metapath = None
         if storage_type == "s3":
             bucket, key = convert_url2key(output_path, storage_type)
-            meta_path = f"{key}/metadata/forcings_metadata/"
+            meta_path = f"{key}/metadata/forcings_metadata"
             meta_key = meta_path
             meta_bucket = bucket
         else:
