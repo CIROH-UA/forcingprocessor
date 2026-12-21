@@ -3,23 +3,23 @@ Unit tests for restart utility functions.
 """
 
 import os
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from datetime import datetime, timedelta, timezone
-import re
+
 import numpy as np
 import pandas as pd
 import pytest
 import xarray as xr
 
+from forcingprocessor.nwm_filenames_generator import generate_nwmfiles
+from forcingprocessor.processor import prep_ngen_data
 from forcingprocessor.troute_restart_tools import (
-    average_nwm_variables,
     average_rtlink_variables,
     create_restart,
+    max_nwm_variables,
     quadratic_formula,
     solve_depth_geom,
 )
-from forcingprocessor.processor import prep_ngen_data
-from forcingprocessor.nwm_filenames_generator import generate_nwmfiles
 
 # ---------------------------------------------------------------------------
 # minimum viable examples
@@ -59,15 +59,15 @@ simple_cat_map = {
 # ---------------------------------------------------------------------------
 
 
-def test_averages_streamflow_and_velocity():
-    # cat 1 -> features 101 (sf=10, v=1) and 102 (sf=20, v=2) => mean sf=15, v=1.5
-    # cat 2 -> feature  103 (sf=30, v=3)                       => mean sf=30, v=3.0
+def test_max_streamflow_and_velocity():
+    # cat 1 -> features 101 (sf=10, v=1) and 102 (sf=20, v=2)
+    # cat 2 -> feature  103 (sf=30, v=3)
     nwm_ids = np.array([101.0, 102.0, 103.0])
     cat_ids = np.array([1, 1, 2])
-    agg, mapping = average_nwm_variables(nwm_ids, cat_ids, simple_nwm_ds)
+    agg, mapping = max_nwm_variables(nwm_ids, cat_ids, simple_nwm_ds)
 
-    assert agg.loc[1, "streamflow"] == pytest.approx(15.0)  # test averaging
-    assert agg.loc[1, "velocity"] == pytest.approx(1.5)
+    assert agg.loc[1, "streamflow"] == pytest.approx(20.0)
+    assert agg.loc[1, "velocity"] == pytest.approx(2.0)
     assert agg.loc[2, "streamflow"] == pytest.approx(30.0)
     assert agg.loc[2, "velocity"] == pytest.approx(3.0)
 
@@ -135,10 +135,10 @@ def test_restart():
     assert result["hlink"].values[0] == pytest.approx(1.25)
     assert result["hlink"].values[1] == pytest.approx(1.04315438)
     assert (
-        result["qlink1"].values[0] == result["qlink2"].values[0] == pytest.approx(15.0)
+        result["qlink1"].values[0] == result["qlink2"].values[0] == pytest.approx(20.0)
     )
     assert (
-        result["qlink1"].values[1] == result["qlink2"].values[1] == pytest.approx(35.0)
+        result["qlink1"].values[1] == result["qlink2"].values[1] == pytest.approx(40.0)
     )
 
 
@@ -147,11 +147,11 @@ def test_restart():
 # ---------------------------------------------------------------------------
 
 HF_VERSION = "v2.2"
-date = datetime.now(timezone.utc)
+date = datetime.now(UTC)
 date = date.strftime("%Y%m%d")
 HOURMINUTE = "0000"
 TODAY_START = date + HOURMINUTE
-yesterday = datetime.now(timezone.utc) - timedelta(hours=24)
+yesterday = datetime.now(UTC) - timedelta(hours=24)
 yesterday = yesterday.strftime("%Y%m%d")
 test_dir = Path(__file__).parent
 data_dir = (test_dir / "data").resolve()
@@ -194,7 +194,8 @@ nwmurl_conf = {
 @pytest.fixture
 def clean_dir(autouse=True):
     if os.path.exists(forcings_dir):
-        os.system(f"rm -rf {str(forcings_dir)}")
+        os.system(f"rm -rf {forcings_dir!s}")
+
 
 @pytest.mark.network
 def test_nomads_prod():
@@ -211,6 +212,7 @@ def test_nomads_prod():
     assert assert_file.exists()
     os.remove(assert_file)
 
+
 @pytest.mark.network
 def test_nwm_google_apis():
     nwmurl_conf["start_date"] = TODAY_START
@@ -224,6 +226,7 @@ def test_nwm_google_apis():
     assert assert_file.exists()
     os.remove(assert_file)
 
+
 @pytest.mark.network
 def test_google_cloud_storage():
     nwmurl_conf["start_date"] = "202407100100"
@@ -234,6 +237,7 @@ def test_google_cloud_storage():
     assert_file = (data_dir / "restart/channel_restart_20240710_000000.nc").resolve()
     assert assert_file.exists()
     os.remove(assert_file)
+
 
 @pytest.mark.network
 def test_gs():
@@ -248,6 +252,7 @@ def test_gs():
     assert assert_file.exists()
     os.remove(assert_file)
 
+
 @pytest.mark.network
 def test_gcs():
     nwmurl_conf["start_date"] = "202407100100"
@@ -258,6 +263,7 @@ def test_gcs():
     assert_file = (data_dir / "restart/channel_restart_20240710_000000.nc").resolve()
     assert assert_file.exists()
     os.remove(assert_file)
+
 
 @pytest.mark.network
 def test_noaa_nwm_pds_https():
@@ -272,6 +278,7 @@ def test_noaa_nwm_pds_https():
     assert assert_file.exists()
     os.remove(assert_file)
 
+
 @pytest.mark.network
 def test_noaa_nwm_pds_s3():
     nwmurl_conf["start_date"] = TODAY_START
@@ -285,6 +292,7 @@ def test_noaa_nwm_pds_s3():
     assert assert_file.exists()
     os.remove(assert_file)
 
+
 @pytest.mark.aws_creds
 def test_s3_output():
     test_bucket = "ciroh-community-ngen-datastream"
@@ -295,6 +303,7 @@ def test_s3_output():
     generate_nwmfiles(nwmurl_conf)
     prep_ngen_data(conf)
     conf["storage"]["output_path"] = str(data_dir)
+
 
 @pytest.mark.network
 def test_netcdf_output_type():
