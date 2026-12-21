@@ -3,19 +3,21 @@ Tools to extract and write streamflow and depth values into a restart format ing
 t-route. Translates between NWM and NGEN IDs!
 """
 
-from pathlib import Path
-import tempfile
 import os
-import xarray as xr
+import tempfile
+from pathlib import Path
+
+import boto3
 import numpy as np
 import pandas as pd
-import boto3
+import xarray as xr
+
 from forcingprocessor.utils import convert_url2key
 
 B2MB = 1048576
 
 
-def average_nwm_variables(
+def max_nwm_variables(
     nwm_ids_flat: np.ndarray, cat_ids_flat: np.ndarray, nwm_ds: xr.Dataset
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
@@ -193,7 +195,7 @@ def create_restart(
     nwm_ids_flat = np.array(nwm_ids_flat, dtype=float)
     cat_ids_flat = np.array(cat_ids_flat)
 
-    nwm_agg, mapping_df = average_nwm_variables(nwm_ids_flat, cat_ids_flat, nwm_ds)
+    nwm_agg, mapping_df = max_nwm_variables(nwm_ids_flat, cat_ids_flat, nwm_ds)
     rl_agg = average_rtlink_variables(nwm_ids_flat, mapping_df, routelink_ds)
     result_df = pd.DataFrame({"cat_id": crosswalk_ds["link"].values})
     result_df = result_df.join(nwm_agg, on="cat_id").join(rl_agg, on="cat_id").fillna(0)
